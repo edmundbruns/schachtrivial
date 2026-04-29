@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schach-Trivial</title>
+<style>
+:root{--bg:#f3e7c8;--paper:#fffaf0;--ink:#1f1f1f;--line:#5a3a1c;--c1:#dc2626;--c2:#2563eb;--c3:#16a34a;--c4:#eab308;--c5:#9333ea;--c6:#ea580c;--p1:#1f1f1f;--p2:#f8f4e8;}
+*{box-sizing:border-box}
+body{margin:0;padding:10px;background:var(--bg);font-family:Georgia,serif;color:var(--ink);min-height:100vh;-webkit-tap-highlight-color:transparent}
+header{text-align:center;margin-bottom:8px;position:relative}
+header h1{font-size:1.55em;margin:0;color:var(--line);letter-spacing:1px}
+header .sub{font-size:.78em;margin:1px 0 0;font-style:italic;color:#5a3a1c}
+.help-btn{position:absolute;right:4px;top:4px;width:32px;height:32px;border-radius:50%;background:var(--line);color:var(--paper);border:none;font-weight:bold;font-size:1em;cursor:pointer}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.panel{background:var(--paper);border:3px solid var(--line);border-radius:10px;padding:10px}
+.spieler-zone{display:flex;gap:8px;align-items:stretch}
+.spieler-card{flex:1;border:2px solid #5a3a1c;border-radius:8px;padding:8px;text-align:center;transition:all .2s;background:#fafafa}
+.spieler-card.aktiv{box-shadow:0 0 0 3px gold;border-color:#5a3a1c;background:#fffbe6}
+.spieler-card .name{font-weight:bold;font-size:.95em;margin-bottom:4px;display:flex;align-items:center;justify-content:center;gap:6px}
+.spieler-card .stein{display:inline-block;width:20px;height:20px;border-radius:50%;border:2px solid #444;vertical-align:middle}
+.spieler-card .punkte{font-size:1.6em;font-weight:bold;color:var(--line);line-height:1}
+.spieler-card .punkte small{font-size:.55em;color:#666;font-weight:normal}
+.spieler-card .zugstatus{font-size:.72em;color:#888;margin-top:3px;min-height:1em}
+.spieler-card.aktiv .zugstatus{color:#b08a1c;font-weight:bold}
+.legende-zeile{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 8px;font-size:.72em;margin-top:8px;line-height:1.25}
+.legende-zeile>div{display:flex;align-items:center;gap:4px}
+.legende-zeile .dot{width:10px;height:10px;border-radius:50%;border:1px solid #333;flex-shrink:0}
+.wuerfel-zone{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.cube{width:62px;height:62px;border-radius:10px;background:#ddd;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:.8em;text-align:center;line-height:1.1;padding:4px;box-shadow:inset 0 -3px 6px rgba(0,0,0,.25),0 2px 5px rgba(0,0,0,.3);flex-shrink:0;transition:background .15s}
+.cube.rollin{animation:cubeRoll .85s cubic-bezier(.4,1.4,.6,1)}
+@keyframes cubeRoll{0%{transform:rotate(0) scale(1)}25%{transform:rotate(180deg) scale(1.1)}50%{transform:rotate(360deg) scale(.92)}75%{transform:rotate(540deg) scale(1.05)}100%{transform:rotate(720deg) scale(1)}}
+.wuerfel-text{flex:1;font-size:.88em;line-height:1.35}
+.btn{width:100%;padding:12px;font-size:1.02em;font-family:inherit;font-weight:bold;background:var(--line);color:var(--paper);border:none;border-radius:8px;cursor:pointer;transition:background .15s;min-height:44px}
+.btn:hover:not(:disabled){background:#3a2210}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-sek{background:#888;margin-top:6px}
+.btn-sek:hover:not(:disabled){background:#666}
+#brett{width:100%;height:auto;max-width:480px;margin:0 auto;display:block}
+.feld{transition:filter .2s,opacity .2s,fill .3s}
+.feld.aktiv{cursor:pointer}
+.feld.hl{filter:brightness(1.18) drop-shadow(0 0 10px gold)}
+.feld.eigen-p1{stroke:#000;stroke-width:3px}
+.feld.eigen-p2{stroke:#000;stroke-width:3px}
+.stats-mini{display:flex;justify-content:space-between;font-size:.82em;gap:4px}
+.stats-mini>div{text-align:center;flex:1;line-height:1.2}
+.stats-mini>div b{display:block;font-size:1.15em;color:var(--line)}
+.dlg-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-end;justify-content:center;z-index:100;padding:0}
+.dlg-bg.active{display:flex}
+@media(min-width:600px){.dlg-bg{align-items:center;padding:16px}}
+.dlg{background:var(--paper);width:100%;max-width:560px;border-radius:14px 14px 0 0;padding:18px;border:3px solid var(--line);max-height:92vh;overflow-y:auto;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+@media(min-width:600px){.dlg{border-radius:14px}}
+.kat-banner{padding:6px 12px;border-radius:6px;color:#fff;font-weight:bold;display:inline-block;margin-bottom:8px;font-size:.85em}
+.frage{font-size:1.04em;margin:10px 0;line-height:1.42}
+.antworten{display:grid;gap:7px}
+.antw{padding:11px 12px;font-size:.95em;font-family:inherit;text-align:left;background:#fff;border:2px solid var(--line);border-radius:6px;cursor:pointer;color:var(--ink);min-height:46px;line-height:1.35}
+.antw:hover:not(:disabled){background:#f0e0c0}
+.antw.korrekt{background:#c8f0c8;border-color:#16a34a;font-weight:bold}
+.antw.falsch{background:#f0c8c8;border-color:#dc2626}
+.antw:disabled{cursor:default}
+.fb{margin-top:10px;padding:9px 11px;border-radius:6px;font-size:.9em;line-height:1.4;display:none}
+.fb.on{display:block}
+.fb.gut{background:#d4f0d4;color:#166534;border-left:3px solid #16a34a}
+.fb.schlecht{background:#f0d4d4;color:#991b1b;border-left:3px solid #dc2626}
+.btn-w{margin-top:10px;display:none}
+.btn-w.on{display:block}
+.sieg-stats{margin:10px 0;font-size:.92em}
+.sieg-stats>div{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:3px 0}
+.help-text{font-size:.92em;line-height:1.5}
+.help-text ul{padding-left:20px;margin:6px 0}
+@media(min-width:760px){
+  body{padding:18px}
+  main{max-width:980px;display:grid;grid-template-columns:1fr 320px;grid-template-rows:auto auto auto;gap:14px}
+  header{grid-column:1 / 3;margin-bottom:0}
+  header h1{font-size:2em}
+  header .sub{font-size:.95em}
+  .panel.status-pan{grid-column:2;grid-row:1}
+  .panel.aktion-pan{grid-column:2;grid-row:2}
+  .panel.brett-pan{grid-column:1;grid-row:1 / span 3}
+  .panel.stats-pan{grid-column:2;grid-row:3}
+  #brett{max-width:600px}
+  .spieler-card .punkte{font-size:2em}
+  .legende-zeile{font-size:.85em}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Schach-Trivial &middot; 2 Spieler</h1>
+  <p class="sub">4&times;4 Brett &middot; wer zuerst 9 Felder erobert, gewinnt</p>
+  <button class="help-btn" id="btnHelp" title="Hilfe">?</button>
+</header>
+<main>
+  <div class="panel status-pan">
+    <div class="spieler-zone" id="spielerZone"></div>
+    <div class="legende-zeile" id="legende"></div>
+  </div>
+  <div class="panel aktion-pan">
+    <div class="wuerfel-zone">
+      <div class="cube" id="cube"><span id="cubeLabel">?</span></div>
+      <div class="wuerfel-text" id="wText">Spieler Schwarz beginnt. Klicke &raquo;Farbw&uuml;rfel rollen&laquo;.</div>
+    </div>
+    <button class="btn" id="btnRoll">Farbw&uuml;rfel rollen</button>
+    <button class="btn btn-sek" id="btnNeu">Neue Partie</button>
+  </div>
+  <div class="panel brett-pan">
+    <svg id="brett" viewBox="0 0 500 500"></svg>
+  </div>
+  <div class="panel stats-pan">
+    <div class="stats-mini">
+      <div><b id="sRolls">0</b>W&uuml;rfe ges.</div>
+      <div><b id="sKorrekt">0</b>Richtig</div>
+      <div><b id="sFalsch">0</b>Falsch</div>
+      <div><b id="sFrei">16</b>Felder frei</div>
+    </div>
+    <hr style="margin:8px 0;border:none;border-top:1px solid #ccc">
+    <div style="font-size:.82em;text-align:center" id="bestText">Ziel: 9 Felder</div>
+  </div>
+</main>
+<div class="dlg-bg" id="dlgFrage">
+  <div class="dlg">
+    <div class="kat-banner" id="dlgKat">Kategorie</div>
+    <div class="frage" id="dlgFrageText"></div>
+    <div class="antworten" id="dlgAntw"></div>
+    <div class="fb" id="dlgFb"></div>
+    <button class="btn btn-w" id="dlgWeiter">Weiter</button>
+  </div>
+</div>
+<div class="dlg-bg" id="dlgSieg">
+  <div class="dlg" style="text-align:center">
+    <h2 style="color:var(--line);margin:0 0 8px" id="siegTitel">&#127942; Sieg!</h2>
+    <p id="siegText">9 Felder erobert.</p>
+    <div class="sieg-stats" id="siegStats"></div>
+    <button class="btn" id="btnSiegNeu">Neue Partie</button>
+  </div>
+</div>
+<div class="dlg-bg" id="dlgHelp">
+  <div class="dlg">
+    <h2 style="color:var(--line);margin:0 0 6px">Wie es geht</h2>
+    <div class="help-text">
+      <ul>
+        <li>Zwei Spieler spielen gegeneinander: <b>Schwarz</b> und <b>Wei&szlig;</b>. Die Spieler w&uuml;rfeln <b>abwechselnd</b>.</li>
+        <li>Der Farbw&uuml;rfel zeigt eine der sechs Kategoriefarben (Er&ouml;ffnungen, Taktik &amp; Strategie, Endspiel, Geschichte &amp; Spieler, Regeln &amp; Begriffe, Partien &amp; Mattbilder).</li>
+        <li>Auf dem <b>4&times;4-Brett</b> haben die Felder <b>willk&uuml;rliche Farben</b> aus diesen sechs Kategorien.</li>
+        <li>Der aktive Spieler w&auml;hlt ein <b>gold-markiertes Feld</b> in der gew&uuml;rfelten Farbe und beantwortet eine Frage.</li>
+        <li><b>Richtig</b> &rarr; das Feld wird in der Spielerfarbe (schwarz oder wei&szlig;) eingef&auml;rbt &ndash; <b>erobert</b>.</li>
+        <li><b>Falsch</b> &rarr; das Feld beh&auml;lt seine Originalfarbe und kann sp&auml;ter erneut erobert werden.</li>
+        <li>Gibt es kein freies Feld in der gew&uuml;rfelten Farbe, darf der Spieler ein beliebiges freies Feld w&auml;hlen.</li>
+        <li>Wer zuerst <b>9 Felder</b> erobert hat, gewinnt. Die Felder m&uuml;ssen <b>nicht zusammenh&auml;ngen</b>.</li>
+        <li>Fragen wiederholen sich innerhalb einer Partie nicht.</li>
+      </ul>
+    </div>
+    <button class="btn" id="btnHelpClose">Verstanden</button>
+  </div>
+</div>
+<script>
+const KAT=[
+ {key:'oeff',name:'Er\u00f6ffnungen',color:'#dc2626'},
+ {key:'takt',name:'Taktik & Strategie',color:'#2563eb'},
+ {key:'ende',name:'Endspiel',color:'#16a34a'},
+ {key:'gesc',name:'Geschichte & Spieler',color:'#eab308'},
+ {key:'regl',name:'Regeln & Begriffe',color:'#9333ea'},
+ {key:'part',name:'Partien & Mattbilder',color:'#ea580c'}
+];
+const FRAGEN={oeff:[],takt:[],ende:[],gesc:[],regl:[],part:[]};
+</script>
+<script>
+FRAGEN.oeff = [
+ {f:'Welcher Zug charakterisiert die Najdorf-Variante des Sizilianischen?',a:['5...a6','5...g6','5...e6','5...Sc6'],r:0,e:'Najdorf: 1.e4 c5 2.Sf3 d6 3.d4 cxd4 4.Sxd4 Sf6 5.Sc3 a6.'},
+ {f:'Welcher Zug definiert die Berliner Verteidigung im Spanier?',a:['3...Lc5','3...a6','3...Sf6','3...d6'],r:2,e:'1.e4 e5 2.Sf3 Sc6 3.Lb5 Sf6 \u2013 von Kramnik 2000 gegen Kasparow popularisiert.'},
+ {f:'Welcher Zug startet das Smith-Morra-Gambit?',a:['3.c3','3.Sf3','3.f4','3.b4'],r:0,e:'1.e4 c5 2.d4 cxd4 3.c3 \u2013 Bauernopfer f\u00fcr Entwicklung.'},
+ {f:'In welcher Er\u00f6ffnung tritt der Maroczy-Bauernblock (c4+e4) typischerweise auf?',a:['Franz\u00f6sisch','Sizilianisch','Caro-Kann','Pirc'],r:1,e:'Vor allem im Beschleunigten Drachen oder Kalaschnikow.'},
+ {f:'Welche Er\u00f6ffnung beginnt mit 1.b3?',a:['R\u00e9ti','Bird','Larsen-Er\u00f6ffnung','Englisch'],r:2,e:'Auch Nimzowitsch-Larsen-Er\u00f6ffnung genannt.'},
+ {f:'Was ist die zentrale Idee der Catalan-Er\u00f6ffnung?',a:['K\u00f6nigsangriff','Druck auf der langen Diagonale durch Lg2','Damenfl\u00fcgel-Sturm','c4-c5'],r:1,e:'1.d4 + 2.c4 + 3.g3 \u2013 Druck auf die Diagonale h1-a8.'},
+ {f:'Was charakterisiert die Tarrasch-Verteidigung im Damengambit?',a:['...c6','...c5','...Lb4','...Le7'],r:1,e:'1.d4 d5 2.c4 e6 3.Sc3 c5 \u2013 aktiver Bauerngegensto\u00df.'},
+ {f:'Wie hei\u00dft die Er\u00f6ffnung 1.d4 Sf6 2.Lg5?',a:['Trompowski-Angriff','Torre-Angriff','London-System','Veresov'],r:0,e:'Octavio Trompowsky popularisierte den Zug 2.Lg5.'},
+ {f:'Was ist die Hauptidee der Berliner Mauer (Endspiel)?',a:['Kg8 halten','Schwarz tauscht fr\u00fch Damen ab','Sd5-Vorposten','Bauern auf c4+d4'],r:1,e:'4.0-0 Sxe4 5.d4 Sd6 6.Lxc6 dxc6 7.dxe5 Sf5 8.Dxd8 Kxd8.'},
+ {f:'Welcher Zug ist Markenzeichen der K\u00f6nigsindischen Verteidigung?',a:['...g6 mit Lg7','...e5 sofort','...c5','...Lb4'],r:0,e:'Fianchetto auf der K\u00f6nigsseite mit sp\u00e4terem ...e5/...c5.'},
+ {f:'Welcher Bauernsto\u00df ist im Klassischen K\u00f6nigsindisch typisch f\u00fcr Schwarz?',a:['...c5','...d5','...f5','...b5'],r:2,e:'Nach typischem ...e5+...f5 \u00f6ffnet Schwarz den K\u00f6nigsfl\u00fcgel.'},
+ {f:'Was ist der Marshall-Angriff im Spanier?',a:['Bauernopfer 8...d5 von Schwarz','Mattkombination','Er\u00f6ffnungsfalle','Damentausch-Variante'],r:0,e:'Frank Marshall opferte einen Bauern f\u00fcr Initiative.'},
+ {f:'Was kennzeichnet die Tschebanenko-Variante des Slawischen?',a:['...e6','...a6','...Db6','...Le7'],r:1,e:'1.d4 d5 2.c4 c6 3.Sf3 Sf6 4.Sc3 a6 \u2013 flexibler Wartezug.'},
+ {f:'Welcher Sowjet-GM popularisierte die Sweschnikow-Variante?',a:['Polugajewski','Sweschnikow','Karpow','Spasski'],r:1,e:'Jewgeni Sweschnikow analysierte sie ab den 1970er Jahren.'},
+ {f:'Welche Variante folgt nach 1.e4 c5 2.Sf3 e6 3.d4 cxd4 4.Sxd4 typisch?',a:['Najdorf','Drache','Scheveninger / Paulsen','Dragoner'],r:2,e:'Mit ...Sf6 oder ...a6 \u00fcblich.'},
+ {f:'Welcher Bauernzug bildet das Wolga- (Benk\u00f6-)Gambit?',a:['1.d4 Sf6 2.c4 c5 3.d5 b5','1.d4 d5 2.c4 b5','1.e4 g6 2.d4 Lg7 3.c4 b5','1.c4 b5'],r:0,e:'Schwarz opfert b5 f\u00fcr Damenfl\u00fcgel-Druck.'},
+ {f:'Was ist die Hauptidee der Aljechin-Verteidigung?',a:['Schnelle Mobilisierung','Lockung wei\u00dfer Bauern, dann Gegenschlag','K\u00f6nigsfianchetto','Damentausch'],r:1,e:'1.e4 Sf6 2.e5 Sd5 \u2013 hypermodernes Lockungsspiel.'},
+ {f:'Welche Er\u00f6ffnung beginnt mit 1.f4?',a:['R\u00e9ti','Bird','Sokolski','Grob'],r:1,e:'Henry Bird popularisierte 1.f4 im 19. Jahrhundert.'},
+ {f:'Was ist die Offene Variante des Spaniers (Open Ruy Lopez)?',a:['5...exd4','5...Sxe4','5...Lc5','5...d6'],r:1,e:'Nach 5.0-0 Sxe4 schl\u00e4gt Schwarz im Zentrum.'},
+ {f:'Welche Er\u00f6ffnung ist 1.d4 d5 2.Lf4?',a:['London-System','Colle-System','Veresov','Trompowski'],r:0,e:'Schneller L\u00e4ufer-Aufbau auf f4.'},
+ {f:'Was ist das Latvische Gambit?',a:['1.e4 e5 2.Sf3 f5','1.e4 e5 2.f4 f5','1.d4 d5 2.c4 b5','1.e4 c6 2.d4 d5 3.f3'],r:0,e:'Aggressives Schwarzgambit, theoretisch zweifelhaft.'},
+ {f:'Wie lautet der Hauptzug der Petroff- bzw. Russischen Verteidigung?',a:['2...Sf6','2...d6','2...Sc6','2...f5'],r:0,e:'1.e4 e5 2.Sf3 Sf6 \u2013 symmetrisches Schlagprinzip.'},
+ {f:'Welche Variante des Franz\u00f6sischen entsteht nach 3.Sc3 Lb4?',a:['Tarrasch','Klassisch','Winawer','Rubinstein'],r:2,e:'Schwarz fesselt den Springer auf c3.'},
+ {f:'Welche Er\u00f6ffnung beginnt mit 1.Sf3 + 2.c4 + 3.g3 + Lg2?',a:['Catalan','R\u00e9ti','Englisch','K\u00f6nigsindisch (vertauscht)'],r:1,e:'Reti-Er\u00f6ffnung, hypermoderner Aufbau.'},
+ {f:'Welche Er\u00f6ffnung tr\u00e4gt den ECO-Code C42?',a:['K\u00f6nigsgambit','Russische / Petroff','Spanier','Italienisch'],r:1,e:'1.e4 e5 2.Sf3 Sf6.'},
+ {f:'Was ist die Klassische Variante der Franz\u00f6sischen?',a:['3.Sc3 Sf6','3.Sd2 c5','3.e5 c5','3.exd5 exd5'],r:0,e:'Schwarz entwickelt sofort den K\u00f6nigsspringer.'},
+ {f:'Welcher Zug definiert die Sweschnikow-Variante?',a:['5...Sc6 6.Sdb5 d6 7.Lf4','5...e5','5...a6','5...e6'],r:1,e:'1.e4 c5 2.Sf3 Sc6 3.d4 cxd4 4.Sxd4 Sf6 5.Sc3 e5.'},
+ {f:'Was ist das Hauptcharakteristikum der Trompowski-Er\u00f6ffnung?',a:['Schnelle Damenmobilisierung','Druck auf f6 / Doppelbauer-Struktur','K\u00f6nigssturm','Schwarzfeldriger L\u00e4uferpaar-Verzicht'],r:1,e:'Nach 1.d4 Sf6 2.Lg5 oft mit Lxf6.'},
+ {f:'Welcher Zug definiert die Skandinavische Verteidigung?',a:['1...Sf6','1...d5','1...c6','1...g6'],r:1,e:'1.e4 d5 \u2013 sofortige Zentrumkonfrontation.'},
+ {f:'Welche Er\u00f6ffnung wird durch 1.c4 charakterisiert?',a:['R\u00e9ti','Englisch','Larsen','Bird'],r:1,e:'Englisch \u2013 Damenbauer-Er\u00f6ffnung im hypermodernen Stil.'}
+];
+</script>
+<script>
+FRAGEN.takt = [
+ {f:'Was ist ein Zwischenzug?',a:['Wartezug','\u00dcberraschender Zug zwischen erwarteten Z\u00fcgen','Tempoverlust','Springerausweich'],r:1,e:'Auch &raquo;Zwischenschach&laquo; geh\u00f6rt dazu, wenn es ein Schach ist.'},
+ {f:'Was ist ein R\u00f6ntgenangriff?',a:['Doppelangriff','Angriff durch ein Stein hindurch auf einen dahinterliegenden Stein','Schach durch Springer','Gabel'],r:1,e:'Wirkt durch eine Figur hindurch.'},
+ {f:'Was ist eine Festung im Schach?',a:['Materielle \u00dcbermacht','Verteidigungsstellung, die nicht durchbrochen werden kann','Doppelturm','K\u00f6nigsversteck'],r:1,e:'Trotz Materialnachteil oft remis.'},
+ {f:'Was ist ein Doppelangriff?',a:['Zwei Schachs nacheinander','Ein Zug, der zwei Drohungen erzeugt','Doppelbauer-Spaltung','Zwei Springer-Schach'],r:1,e:'Klassische Taktik, oft mit Springer (Gabel).'},
+ {f:'Was bezeichnet ein isolierter Damenbauer (IQP)?',a:['Bauer auf d5','D-Bauer ohne Nachbar-Bauern auf c- oder e-Linie','Doppelbauer auf d-Linie','Bauer auf d2'],r:1,e:'Klassische Struktur, oft mit Initiative im Mittelspiel.'},
+ {f:'Was ist eine Gabel?',a:['Springerangriff auf zwei Stein gleichzeitig','Bauernkette','Damenangriff','Doppelturm'],r:0,e:'Auch Bauern und andere Steine k\u00f6nnen gabeln.'},
+ {f:'Was ist eine Fesselung?',a:['Mattfaden','Stein darf/kann nicht ziehen, weil dahinter wertvollerer Stein steht','Springer auf c3','Bauer auf 7. Reihe'],r:1,e:'Absolute Fesselung wenn dahinter K\u00f6nig.'},
+ {f:'Was sind H\u00e4ngende Bauern?',a:['Bauern auf c5+d5 / c4+d4 ohne Nachbar-Bauern','Bauern hinter feindlicher Linie','Doppelbauern','Verbundene Freibauern'],r:0,e:'Dynamisch, aber strukturschwach.'},
+ {f:'Was ist ein Vorposten?',a:['Bauer auf 7. Reihe','Stark zentralisierter, gesch\u00fctzter Springer auf gegnerischer H\u00e4lfte','K\u00f6nig auf der 4. Reihe','Turm auf 8. Reihe'],r:1,e:'Typisch Sd5/Sc5/Sf5/Sd4 \u2013 von Bauern nicht angreifbar.'},
+ {f:'Was ist die Idee des Minorit\u00e4tsangriffs?',a:['Mit weniger Bauern auf einem Fl\u00fcgel Schw\u00e4chen erzeugen','K\u00f6nigsangriff mit Springern','Zentralangriff','Springer-Eindringen'],r:0,e:'Klassisch in der Karlsbader Struktur mit b4-b5.'},
+ {f:'Was ist die Direkte Opposition im Bauernendspiel?',a:['K\u00f6nige nebeneinander','Beide K\u00f6nige in Linie/Diagonale mit genau einem Feld dazwischen','K\u00f6nig gegen Springer','K\u00f6nig gegen 2 L\u00e4ufer'],r:1,e:'Wer am Zug ist, muss meist wegziehen.'},
+ {f:'Was ist Zugzwang?',a:['Pflicht zu einem schlechten Zug','Pflicht zu schachen','Pflicht zur Rochade','Pflicht zum Damentausch'],r:0,e:'Jeder Zug verschlechtert die Stellung.'},
+ {f:'Was ist eine Abzugschach-Kombination?',a:['Schach durch Bewegung eines Steines, der eine Linie freigibt','Schach mit K\u00f6nig','Doppelschach durch Rochade','Schach durch en passant'],r:0,e:'Sehr stark, weil der ziehende Stein selbst meist auch droht.'},
+ {f:'Was ist die Lasker-Bauer-Kombination?',a:['Doppelbauer-Opfer','Doppel-L\u00e4uferopfer auf h7+g7 zur K\u00f6nigsjagd','Damenopfer f\u00fcr Matt','Springer-Mate'],r:1,e:'Lasker\u2013Bauer, Amsterdam 1889 \u2013 klassisches Modell.'},
+ {f:'Was ist eine stille Drohung?',a:['Drohung mit Schach','Drohung ohne Schach oder direkte Eroberung','Wartezug ohne Zweck','Bauernabtausch'],r:1,e:'Oft besonders unangenehm, weil schwer zu sehen.'},
+ {f:'Was ist ein Bauernsturm?',a:['Zentrum mit Bauern','Vorsto\u00df mehrerer Bauern, oft am K\u00f6nigsfl\u00fcgel','Bauerntausch im Zentrum','Verbundene Bauernkette'],r:1,e:'Typisch in Stellungen mit unterschiedlich rochierten K\u00f6nigen.'},
+ {f:'Was bedeutet schlechter L\u00e4ufer?',a:['L\u00e4ufer auf eigener Bauernfarbe blockiert','L\u00e4ufer ohne Schwung','Doppell\u00e4ufer','L\u00e4ufer im Mattnetz'],r:0,e:'Eigene Bauern stehen auf der Farbe seiner Felder.'},
+ {f:'Was ist die Karlsbader Struktur?',a:['Wei\u00df d4-c4 gegen Schwarz d5-c6-e6 nach cxd5 exd5','Bauern auf c4+e4','Doppelbauern auf c-Linie','K\u00f6nigsindische Struktur'],r:0,e:'Aus dem Damengambit (Austausch); typisch Minorit\u00e4tsangriff.'},
+ {f:'Was bezeichnet Prophylaxe (Nimzowitsch)?',a:['Vorbeugendes Spiel gegen gegnerische Pl\u00e4ne','Aggressive Verteidigung','Schnelle Entwicklung','K\u00f6nigssicherheit zuerst'],r:0,e:'Verhinderung gegnerischer Pl\u00e4ne als positionelles Prinzip.'},
+ {f:'Was ist eine \u00dcberlastung einer Figur?',a:['Schweres Material','Eine Figur muss zu viele Aufgaben gleichzeitig erf\u00fcllen','Stein auf Randlinie','Springer im Eck'],r:1,e:'Klassisches taktisches Motiv.'},
+ {f:'Was ist ein R\u00e4umungsopfer?',a:['Opfer, um Feld f\u00fcr eigenes Stein zu r\u00e4umen','K\u00f6nigsr\u00e4umung','Bauernabtausch','Springer-Man\u00f6ver'],r:0,e:'Klassisches Beispiel: Springer opfert sich, damit Dame oder L\u00e4ufer dort hin kann.'},
+ {f:'Was ist die Tarrasch-Regel f\u00fcr T\u00fcrme im Endspiel?',a:['T\u00fcrme geh\u00f6ren auf 7. Reihe','T\u00fcrme geh\u00f6ren hinter den Freibauer','T\u00fcrme tauschen','Doppelturm-Aufstellung'],r:1,e:'Hinter eigenem Freibauer (sch\u00fctzen) oder hinter gegnerischem (bremsen).'},
+ {f:'Was ist eine Mehrfachfunktion eines Stein im Mattangriff?',a:['Block- und Angriffsrolle gleichzeitig','Springer auf 7. Reihe','Bauer auf 6. Reihe','K\u00f6nig im Zentrum'],r:0,e:'Erh\u00f6ht den Wert der Figur in Mattnetzen.'},
+ {f:'Was bedeutet Steinitz-Theorie zusammengefasst?',a:['Hypermodernes Spiel','Akkumulation kleiner Vorteile','K\u00f6nigsangriff sofort','Bauernlocken'],r:1,e:'Wer den positionellen Vorteil hat, MUSS angreifen \u2013 sonst geht er verloren.'},
+ {f:'Was ist ein Springer-Vorposten in der Praxis?',a:['Springer auf 7. Reihe','Springer auf zentralem Feld, das Bauern nicht angreifen k\u00f6nnen','Springer auf b1','Springer-Man\u00f6ver Sf3-d2-c4'],r:1,e:'Idealerweise gesch\u00fctzt durch eigenen Bauern.'},
+ {f:'Welcher Vorteil entsteht durch das L\u00e4uferpaar?',a:['Beide L\u00e4ufer gleicher Farbe','Zwei L\u00e4ufer auf unterschiedlichen Farben gegen L+S oder S+S','Doppel-Springer','Damen-L\u00e4ufer-Batterie'],r:1,e:'Statisch +0,5 Bauern wert, dynamisch oft mehr.'},
+ {f:'Was ist eine Batterie?',a:['L\u00e4ngslinien-Konstellation zweier eigener Schwerfiguren','Springerschach','Doppelbauer-Konfiguration','Endspielform'],r:0,e:'Z.B. Dame hinter L\u00e4ufer auf langer Diagonale.'},
+ {f:'Was ist eine Springer-Festung typisch?',a:['Springer auf 7. Reihe','Springer auf zentralem Feld, das blockiert','Springer im Eck','Springer-Doppelschach'],r:1,e:'In Endspielen kann ein Springer im Zentrum kaum verdr\u00e4ngt werden.'},
+ {f:'Was ist eine Damen-Sondermanier &bdquo;Damenwanderung&ldquo;?',a:['Dame zieht mehrfach, um Schl\u00fcsselfeld zu erreichen','Damenflucht','Damentausch','Damenopfer'],r:0,e:'Klassisch z.B. Dh5-h3-c3 zur Diagonalbeherrschung.'},
+ {f:'Was ist eine Trianguation (Dreieckung) im K\u00f6nigsendspiel?',a:['K\u00f6nig zieht ein Dreieck und gibt das Tempo zur\u00fcck','Doppelschach','Bauern-Doppelung','L\u00e4uferdiagonale-Tausch'],r:0,e:'Wichtig in Bauernendspielen mit Zugzwang.'}
+];
+</script>
+<script>
+FRAGEN.ende = [
+ {f:'Was ist die Lucena-Stellung?',a:['Remisstellung','Gewinnstellung Turm + Bauer gegen Turm','Damenremis','L\u00e4uferendspiel'],r:1,e:'Klassisch \u2013 mit der Br\u00fccke zum Sieg.'},
+ {f:'Was ist die Philidor-Stellung?',a:['Verlorene Stellung','Remisstellung Turm + Bauer gegen Turm','K\u00f6nigsendspiel','Springerendspiel'],r:1,e:'Verteidiger h\u00e4lt Turm auf der 6. Reihe (von eigener Seite gez\u00e4hlt).'},
+ {f:'Was ist die Br\u00fccke-Technik (Lucena)?',a:['K\u00f6nig-Vorr\u00fccken','Turm baut Schutzschirm gegen seitliche Schachs','Bauern-Promotion','Schach-Tausch'],r:1,e:'Turm auf 4. Reihe schiebt sich vor, bis K\u00f6nig durchkommt.'},
+ {f:'Wann ist K + L + S gegen K theoretisch gewinnbar?',a:['Nie','Immer (mit Technik)','Nur bei wei\u00dfen Feldern','Nur bei schwarzen Feldern'],r:1,e:'Schwierig, aber gewinnbar; max ca. 33 Z\u00fcge.'},
+ {f:'Wann ist K + 2S gegen K erzwungen gewinnbar?',a:['Immer','Nur, wenn der Verteidiger einen eigenen Bauern hat (sonst remis)','Nur in 50 Z\u00fcgen','Nur ohne Bauern'],r:1,e:'Ohne Bauern ist es kein Zwangsgewinn (Patt-Risiko).'},
+ {f:'Was bezeichnet die Van\u010dura-Stellung?',a:['Endspiel-Remisidee mit Turm seitlich gegen Randbauer','Damenremis','Mattmuster','Bauerngewinn'],r:0,e:'Verteidiger-Turm seitlich aktiv gegen Randbauer auf 6. Reihe \u2013 Remis.'},
+ {f:'Wie endet K+L+Randbauer gegen K bei &raquo;falscher&laquo; L\u00e4uferfarbe?',a:['Gewinn','Remis','Stets Verlust','H\u00e4ngt vom K\u00f6nig ab'],r:1,e:'Wenn Promotionsfeld nicht der L\u00e4uferfarbe entspricht und K\u00f6nig in der Ecke steht.'},
+ {f:'Was ist das Quadrat des Bauern?',a:['Promotionsfeld','Quadrat der Bauer-Reichweite \u2013 K\u00f6nig drin = stoppt Bauer','8x8-Brett','Bauernkette'],r:1,e:'Faustregel im K\u00f6nigsendspiel.'},
+ {f:'Was ist eine Trebuchet-Stellung?',a:['Beidseitiger Zugzwang im K-Bauer-Endspiel','Mattbild','Festung','Damenstellung'],r:0,e:'Wer am Zug ist, verliert.'},
+ {f:'K + 2 L\u00e4ufer gegen K \u2013 erzwungenes Matt?',a:['Nein','Ja, in maximal ca. 19 Z\u00fcgen','Nur mit Bauern','Patt-Risiko'],r:1,e:'Tabellenbasen: bis ca. 19 Z\u00fcge.'},
+ {f:'Was ist die Saavedra-Studie (1895)?',a:['Damenstudie','K+B gegen K+T; Unterverwandlung in Turm gewinnt','Springerstudie','Lasker-Studie'],r:1,e:'Promotion zur Dame ist Patt \u2013 Turm-Promotion gewinnt.'},
+ {f:'Was sind Schl\u00fcsselfelder beim K+B-Endspiel?',a:['Mattfelder','Felder, deren Erreichen den Gewinn sichert','Promotionsfelder','Diagonale'],r:1,e:'F\u00fcr nicht-Randbauern liegen sie zwei Reihen vor dem Bauern.'},
+ {f:'Was sind korrespondierende Felder?',a:['Mattfelder','Felder, deren gegenseitige Besetzung Gewinn/Remis bestimmt','Damen-Felder','Doppelbauer-Felder'],r:1,e:'Konzept im Bauernendspiel mit Zugzwang.'},
+ {f:'Was ist die R\u00e9ti-Studie (1921)?',a:['Damenstudie','K\u00f6nig holt zwei Drohungen gleichzeitig durch Diagonalmarsch ein','Turmstudie','Springerstudie'],r:1,e:'Ber\u00fchmte Demonstration der Doppeldrohung des K\u00f6nigs.'},
+ {f:'Was ist die F\u00fcnfzig-Z\u00fcge-Regel?',a:['Ohne Bauernzug oder Schlag in 50 Z\u00fcgen Remis-Anspruch','Nach 50 Z\u00fcgen kein Schach mehr','Pflicht zur Promotion','Bedenkzeit-Regel'],r:0,e:'50 volle Z\u00fcge (jeder Spieler 50).'},
+ {f:'Was ist der R\u00e9ti-Trick im K\u00f6nigsendspiel?',a:['K\u00f6nig holt zwei entfernte Bauern auf einem Schritt ein','K\u00f6nigsattacke','K\u00f6nigsfianchetto','K\u00f6nigsangriff im Endspiel'],r:0,e:'Diagonal-Marsch \u2013 zwei Drohungen werden auf einer Diagonale verbunden.'},
+ {f:'Was ist im KT+B vs. KT zentrale Verteidigungsidee gegen Randbauer?',a:['Lucena','Van\u010dura','Br\u00fccke','Damen-Tausch'],r:1,e:'Verteidiger setzt Turm seitlich, h\u00e4lt remis.'},
+ {f:'Was sagt die Tarrasch-Regel im Endspiel?',a:['T\u00fcrme aufs Zentrum','T\u00fcrme hinter den Freibauer','Damen tauschen','Springer in 7. Reihe'],r:1,e:'Eigenen oder gegnerischen Freibauer von hinten besetzen.'},
+ {f:'Wer hat im KQ vs. K-Endspiel meist welche maximale Zugzahl bis zum Matt?',a:['ca. 5','ca. 8','bis zu 10','15 oder mehr'],r:2,e:'Mit perfektem Spiel maximal 10 Z\u00fcge.'},
+ {f:'In welchem Endspiel kann der starke L\u00e4ufer den Springer mit weit getrennten Bauern oft \u00fcbertreffen?',a:['Mit Bauern auf einem Fl\u00fcgel','Mit Bauern auf zwei Fl\u00fcgeln','Bei symmetrischer Bauernstruktur','Bei verbundenen Bauern'],r:1,e:'L\u00e4ufer reicht weiter \u2013 Vorteil bei verstreuten Bauern.'},
+ {f:'Was ist die Aufgabe des K\u00f6nigs im Endspiel allgemein?',a:['Hinten bleiben','Aktiv mitspielen, oft im Zentrum','Nur Schach abwehren','Rochieren'],r:1,e:'Klassisches Endspielprinzip nach Capablanca.'},
+ {f:'Wann gewinnt &raquo;Dame gegen Bauer auf 7. Reihe&laquo; nicht?',a:['Bei Randbauer (a/h) oder L\u00e4uferbauer (c/f) mit nahem K\u00f6nig','Immer','Wenn der Bauer schwarz ist','Wenn die Dame im Eck ist'],r:0,e:'Patt-M\u00f6glichkeiten retten oft die schwache Seite.'},
+ {f:'Wie verteidigt man im KT+B vs. KT nach Philidor?',a:['Turm auf 6. Reihe (von eigener Seite gez\u00e4hlt) bis zum Bauernzug, dann nach hinten','Turm auf 1. Reihe','Damen-Tausch','K\u00f6nig in Mitte'],r:0,e:'Klassische Philidor-Methode.'},
+ {f:'Was ist die Idee der korrespondierenden Felder?',a:['Festes Mattmuster','Beide K\u00f6nige in Zugzwang-Beziehung','Bauern-Doppelung','Springermuster'],r:1,e:'Wer in falsches Korrespondenzfeld kommt, verliert.'},
+ {f:'K + 2 verbundene Freibauern auf 6. Reihe gegen K + Turm?',a:['Bauern gewinnen oft','Turm gewinnt immer','Patt','Festung'],r:0,e:'Verbundene Bauern auf 6. Reihe schlagen den Turm h\u00e4ufig.'},
+ {f:'Was ist eine Festung im L\u00e4uferendspiel?',a:['Stellung, in der trotz Materialnachteils Gegner nicht durchbricht','Mattnetz','Mehrbauer-Endspiel','K\u00f6nig in der Ecke'],r:0,e:'Klassisch z.B. ungleichfarbige L\u00e4ufer + 1 Bauer auf falscher Seite.'},
+ {f:'Welcher Faktor ist bei ungleichfarbigen L\u00e4ufern remistreibend?',a:['Mehrbauer hilft kaum','Zwei Mehrbauern reichen immer','Damen-Tausch','Turm-Tausch'],r:0,e:'Spruch: &bdquo;Ungleiche L\u00e4ufer remisieren oft.&ldquo;'},
+ {f:'Wann ist KT vs. KS oft gewinnbar?',a:['Nie','Wenn der Springer vom K\u00f6nig getrennt ist und am Rand steht','Immer','Nur mit Damen'],r:1,e:'Springer + K\u00f6nig zusammen halten meist remis.'},
+ {f:'Welcher Faktor zerst\u00f6rt im L\u00e4uferendspiel mit gleichfarbigen L\u00e4ufern oft die Festung?',a:['Mehrer Bauer auf richtiger Farbe','Turm','Springer-Tausch','Doppelbauer'],r:0,e:'Bei gleichfarbigen L\u00e4ufern ist Mehrbauer oft Gewinn.'},
+ {f:'Was ist das Prinzip der zwei Schw\u00e4chen?',a:['Mattmuster','Gewinnstrategie: Gegner muss zwei Schw\u00e4chen verteidigen','Bauernzug-Regel','Patt-Vermeidung'],r:1,e:'Klassische strategische Maxime.'}
+];
+</script>
+<script>
+FRAGEN.gesc = [
+ {f:'Wer war der erste offizielle Schachweltmeister?',a:['Anderssen','Steinitz','Lasker','Morphy'],r:1,e:'1886 erstes anerkanntes WM-Match Steinitz vs. Zukertort.'},
+ {f:'Wie lange war Lasker ununterbrochen Weltmeister?',a:['ca. 10 Jahre','ca. 20 Jahre','27 Jahre','35 Jahre'],r:2,e:'1894-1921 \u2013 Rekord.'},
+ {f:'Wer wurde 2024 j\u00fcngster klassischer Weltmeister aller Zeiten?',a:['Carlsen','Anand','Gukesh','Praggnanandhaa'],r:2,e:'Gukesh Dommaraju, 18 Jahre.'},
+ {f:'Wer bezwang Capablanca im WM-Match 1927?',a:['Lasker','Aljechin','Euwe','Botwinnik'],r:1,e:'Buenos Aires 1927.'},
+ {f:'Wann fand das WM-Match Fischer-Spasski statt?',a:['1968','1972','1975','1978'],r:1,e:'Reykjav\u00edk 1972.'},
+ {f:'Wer war die erste offizielle Frauenweltmeisterin?',a:['Polg\u00e1r','Vera Menchik','Gaprindaschwili','Tschiburdanidse'],r:1,e:'1927-1944.'},
+ {f:'Wer wurde &bdquo;Magier von Riga&ldquo; genannt?',a:['Nimzowitsch','Tal','Botwinnik','Smyslow'],r:1,e:'Mihail Tal, WM 1960-61.'},
+ {f:'Wer schrieb das Lehrbuch &bdquo;Mein System&ldquo;?',a:['Tarrasch','Nimzowitsch','Steinitz','Lasker'],r:1,e:'Erschien 1925\u201327.'},
+ {f:'In welcher Stadt wurde die FIDE 1924 gegr\u00fcndet?',a:['London','Paris','Den Haag','Berlin'],r:1,e:'20. Juli 1924, w\u00e4hrend der Schach-Olympiade.'},
+ {f:'Wer war der erste deutsche Schachweltmeister?',a:['Lasker','Tarrasch','Anderssen','Bardeleben'],r:0,e:'Emanuel Lasker, WM 1894-1921.'},
+ {f:'Wer gilt als &bdquo;Vater des modernen Positionsspiels&ldquo;?',a:['Anderssen','Morphy','Steinitz','Tarrasch'],r:2,e:'Steinitz formulierte die ersten systematischen Positionsprinzipien.'},
+ {f:'In welchem Alter wurde Bobby Fischer Gro\u00dfmeister (1958)?',a:['13','15','17','19'],r:1,e:'Mit 15 Jahren \u2013 damaliger Rekord.'},
+ {f:'Welcher US-Spieler des 19. Jh. galt als bester der Welt, ohne offiziellen WM-Titel?',a:['Capablanca','Morphy','Pillsbury','Marshall'],r:1,e:'Paul Morphy, ber\u00fchmte Tour 1857/58.'},
+ {f:'Wer war Kasparows Hauptkonkurrent in 5 WM-Matches der 80er Jahre?',a:['Kortschnoi','Karpow','Spasski','Anand'],r:1,e:'Anatoli Karpow, Matches 1984-1990.'},
+ {f:'Wer wurde 2013 Schachweltmeister durch Sieg gegen Anand?',a:['Magnus Carlsen','Bent Larsen','Aronian','Topalow'],r:0,e:'Carlsen vs. Anand, Chennai 2013.'},
+ {f:'Wer war der erste Gro\u00dfmeister aus Indien?',a:['Anand','Sasikiran','Harikrishna','Vidit'],r:0,e:'Viswanathan Anand, GM 1988.'},
+ {f:'Wo fand das WM-Match Karpow-Kortschnoi 1978 statt?',a:['Reykjav\u00edk','Baguio','Manila','Merano'],r:1,e:'Baguio City, Philippinen.'},
+ {f:'Wo fand die Wiederbegegnung Fischer-Spasski 1992 statt?',a:['Reykjav\u00edk','Sveti Stefan / Belgrad','Manila','Las Vegas'],r:1,e:'Sveti Stefan und Belgrad.'},
+ {f:'Welcher Spieler des 19. Jh. spielte die Unsterbliche Partie?',a:['Morphy','Anderssen','Steinitz','Zukertort'],r:1,e:'Anderssen \u2013 Kieseritzky, London 1851.'},
+ {f:'Welcher Weltmeister verzichtete 1975 ohne Match auf seinen Titel?',a:['Kortschnoi','Karpow','Spasski','Fischer'],r:3,e:'Bobby Fischer trat nicht an; Karpow wurde WM kampflos.'},
+ {f:'Wer schrieb das Standardwerk &bdquo;Z\u00fcrich 1953&ldquo;?',a:['Bronstein','Botwinnik','Smyslow','Petrosjan'],r:0,e:'David Bronsteins Klassiker.'},
+ {f:'Wer war Weltmeister 1957-1958?',a:['Botwinnik','Smyslow','Tal','Petrosjan'],r:1,e:'Wassili Smyslow, ein Jahr lang.'},
+ {f:'Wer wurde 1991 mit 15 Jahren j\u00fcngste GM der Welt (allgemein)?',a:['Susan Polg\u00e1r','Judit Polg\u00e1r','Sofia Polg\u00e1r','Hou Yifan'],r:1,e:'Judit Polg\u00e1r brach Fischers Rekord.'},
+ {f:'Welcher chinesische Spieler wurde 2023 Weltmeister?',a:['Ding Liren','Wang Hao','Wei Yi','Yu Yangyi'],r:0,e:'Ding Liren bezwang Nepomniachtchi im Stichkampf.'},
+ {f:'Wer schrieb &bdquo;How to Reassess Your Chess&ldquo;?',a:['Soltis','Silman','Watson','Marin'],r:1,e:'Jeremy Silman, Klassiker f\u00fcr Vereinsspieler.'},
+ {f:'Wer entwickelte die Elo-Wertungszahl?',a:['Glicko','Ingo','Arpad \u00c9l\u0151','Harkness'],r:2,e:'Ungarisch-amerikanischer Physiker.'},
+ {f:'In welchem Jahr verlor Kasparow gegen Deep Blue?',a:['1996','1997','1999','2000'],r:1,e:'New York 1997, Match 3,5\u20132,5.'},
+ {f:'Welcher Weltmeister gilt als &bdquo;Endspiel-Maestro&ldquo;?',a:['Tal','Capablanca','Aljechin','Lasker'],r:1,e:'Capablancas Endspiel-Klarheit war legend\u00e4r.'},
+ {f:'Wer ist der j\u00fcngste FIDE-Gro\u00dfmeister aller Zeiten (Stand 2021)?',a:['Karjakin','Abhimanyu Mishra','Carlsen','Niemann'],r:1,e:'Abhimanyu Mishra, 12 Jahre 4 Monate (Juni 2021).'},
+ {f:'Welcher GM wurde 2002 mit 12 Jahren GM (damaliger Rekord)?',a:['Carlsen','Karjakin','Anand','Nakamura'],r:1,e:'Sergej Karjakin h\u00e4lt einen langj\u00e4hrigen Rekord.'}
+];
+</script>
+<script>
+FRAGEN.regl = [
+ {f:'Wann darf ein Bauer en passant geschlagen werden?',a:['Immer wenn er auf 5. Reihe ist','Direkt im n\u00e4chsten Zug nach dem Doppelschritt','Innerhalb von 3 Z\u00fcgen','Nie'],r:1,e:'Nur unmittelbar im Zug nach dem gegnerischen Doppelschritt.'},
+ {f:'Welche Bedingungen erlaubt die Rochade?',a:['Nur Turm noch nicht bewegt','K\u00f6nig und Turm ungezogen, K\u00f6nig nicht im Schach, Felder dazwischen unbedroht','Nur in den ersten 10 Z\u00fcgen','Nur ohne Damen'],r:1,e:'Standardregel der Rochade.'},
+ {f:'Wie hei\u00dft die Regel &bdquo;50 Z\u00fcge ohne Schlag oder Bauernzug \u2192 Remis&ldquo;?',a:['50-Halbz\u00fcge-Regel','50-Z\u00fcge-Regel','75-Z\u00fcge-Regel','Drei-Stellungs-Regel'],r:1,e:'Gemeint sind volle Z\u00fcge (50 von jeder Seite).'},
+ {f:'Was ist die dreifache Stellungswiederholung?',a:['3x identische Stellung mit gleicher Zugpflicht \u2192 Remis-Anspruch','3x in Folge','3x in 10 Z\u00fcgen','Gilt nicht im Turnierschach'],r:0,e:'Mit identischen Rechten (Rochade, e.p.).'},
+ {f:'Wie hei\u00dft die deutsche nationale Wertung?',a:['Elo','DWZ','USCF','Glicko'],r:1,e:'Deutsche Wertungszahl, eigenes System neben FIDE-Elo.'},
+ {f:'Wie viele GM-Normen ben\u00f6tigt man f\u00fcr den GM-Titel?',a:['1','2','3','5'],r:2,e:'3 Normen + Mindest-Elo 2500.'},
+ {f:'Was ist eine &bdquo;Frauen-Gro\u00dfmeisterin&ldquo; (WGM) im Unterschied zur GM?',a:['Identisch','Eigener Frauen-GM-Titel mit niedrigeren Schwellen','Ehrentitel','Online-Titel'],r:1,e:'WGM hat eigene Anforderungen; daneben gibt es Frauen mit normalem GM-Titel.'},
+ {f:'Was ist die FIDE-Standardbedenkzeit heute?',a:['100/50/15','90 min + 30 min Rest mit 30s Inkrement ab Zug 1','60 + 30','30 + 0'],r:1,e:'Aktuelle FIDE-Standardregel.'},
+ {f:'Was ist FIDE-Schnellschach (Rapid)?',a:['unter 10 min','\u00fcber 10 min und bis 60 min','ab 60 min','Bullet'],r:1,e:'Definition aus dem FIDE-Reglement.'},
+ {f:'Was ist FIDE-Blitz?',a:['bis 10 min','bis 20 min','bis 5 min','bis 2 min'],r:0,e:'10 Minuten oder weniger.'},
+ {f:'Was kennzeichnet das Schweizer System?',a:['Jeder gegen jeden','Spieler \u00e4hnlicher Punkte spielen gegeneinander','KO-System','Doppelturnier'],r:1,e:'Paarung nach Tabellenstand mit Farbenausgleich.'},
+ {f:'Was ist die Buchholz-Wertung?',a:['Summe der Punkte aller Gegner','Eigene Siege','Performance','Direkter Vergleich'],r:0,e:'Klassische Feinwertung im Schweizer System.'},
+ {f:'Was ist die Sonneborn-Berger-Wertung?',a:['Punkte der besiegten plus halbe der remisierten Gegner','Eigene Siege','Buchholz-Variante','Schwedische Tabelle'],r:0,e:'Besonders im Rundenturnier verbreitet.'},
+ {f:'Wof\u00fcr steht die Abk\u00fcrzung TPR?',a:['Tournament Performance Rating','Tournament Pre-Rating','Total Pawn Result','Time Per Round'],r:0,e:'Berechnete Performance aus Resultat und Gegner-Elo.'},
+ {f:'Was ist der K-Faktor in der Elo-Berechnung?',a:['Konvergenz-Faktor','Multiplikator f\u00fcr Elo-\u00c4nderung pro Spiel','Bedenkzeit-Faktor','Spielmodusfaktor'],r:1,e:'Typisch K=10 (alte Spitzenspieler), 20, oder 40 (Anf\u00e4nger).'},
+ {f:'Was ist die Glicko-Wertung?',a:['Russisches System','Bayes-Rating-System mit Unsicherheits-Wert (RD)','Schweizer System','FIDE-Variante'],r:1,e:'Mark Glickman; Online-Plattformen wie Chess.com nutzen Glicko-2.'},
+ {f:'Was ist eine H\u00e4ngepartie?',a:['Unentschieden mit Pause','Partie wird unterbrochen und sp\u00e4ter fortgesetzt','Schach-Kombination','Wartespiel'],r:1,e:'Vor Computern \u00fcblich; heute praktisch verschwunden.'},
+ {f:'Was bedeutet die Touch-move-Regel?',a:['Ber\u00fchrtes Stein muss gezogen werden, sofern m\u00f6glich','Ber\u00fchrtes Stein darf nicht zur\u00fcck','K\u00f6nig immer zuletzt','Damen-Regel'],r:0,e:'FIDE-Regel: ber\u00fchrt = gef\u00fchrt.'},
+ {f:'Was bedeutet die Notation Sxe5?',a:['Springer schl\u00e4gt e5','Schwarzer Schach','Springer-Schach','Springer auf Reihe e5'],r:0,e:'Auf Deutsch S=Springer, x=schl\u00e4gt.'},
+ {f:'Was ist die Sofia-Regel?',a:['Keine Remisangebote vor Zug 30','Remis nur nach 5h','Remis nur \u00fcber Schiedsrichter','Remis sofort'],r:0,e:'Sofia 2005 \u2013 gegen kurze Remisen (oft mit Schiedsrichter-Klausel).'},
+ {f:'Wer leitet ein offizielles Turnier?',a:['Trainer','Schiedsrichter','Veranstalter','Captain'],r:1,e:'FIDE/DSB-Schiedsrichter mit Lizenz.'},
+ {f:'Was bedeutet IM (Titel)?',a:['Internationaler Meister','Industriemeister','Italian Master','Internet Master'],r:0,e:'FIDE-Titel; 3 Normen + Elo 2400.'},
+ {f:'Was bedeutet FM?',a:['FIDE-Meister','Frauen-Meister','Feldmeister','Final Master'],r:0,e:'FIDE-Titel; 2300 Elo, ohne Normen-Pflicht.'},
+ {f:'Welcher Bauernzug erlaubt Schwarz das Schl\u00e4gen en passant gegen einen Wei\u00df-Bauern auf e4?',a:['Schwarz spielt selbst e7-e5','Wei\u00df hat e2-e4 doppelt gezogen, Schwarz hat einen Bauern auf d4 oder f4','Schwarz hat e7-e6 gespielt','Nie'],r:1,e:'Bauer-Doppelschritt nebenan, sofortige Reaktion.'},
+ {f:'Was ist eine Z\u00fcg-Liste (Spielprotokoll)?',a:['Notation aller Z\u00fcge','Bedenkzeit-Protokoll','Tabellenstand','Schiedsrichterurteil'],r:0,e:'Pflicht in Standardpartien.'},
+ {f:'Wieviele Halbz\u00fcge sind ein Zug?',a:['1','2','3','4'],r:1,e:'Ein Zug = ein wei\u00dfer + ein schwarzer Halbzug.'},
+ {f:'Welcher Titel kann nur von Frauen erworben werden?',a:['IM','GM','WGM','FM'],r:2,e:'WGM ist Frauen-spezifisch; GM/IM/FM sind offen.'},
+ {f:'Was ist Patt?',a:['K\u00f6nig im Schach, kann nicht ziehen','Spieler am Zug, K\u00f6nig nicht im Schach, kein legaler Zug','Drohzug','Mattzug'],r:1,e:'Patt = Remis nach FIDE-Regeln.'},
+ {f:'Was ist ein toter Punkt (dead position)?',a:['Stellung, in der Mattgeben unm\u00f6glich ist','Patt','Remis durch Wiederholung','Hinger\u00fcckte Stellung'],r:0,e:'z.B. K + L vs. K \u2013 sofort Remis.'},
+ {f:'Welche Rochade-Notation steht f\u00fcr lang?',a:['0-0','0-0-0','xR','RxK'],r:1,e:'0-0 = kurz, 0-0-0 = lang.'}
+];
+</script>
+<script>
+FRAGEN.part = [
+ {f:'Welche Partie hei\u00dft &bdquo;Unsterbliche Partie&ldquo;?',a:['Morphy-Allies 1858','Anderssen-Kieseritzky 1851','Zukertort-Blackburne 1883','Lasker-Bauer 1889'],r:1,e:'London 1851, K\u00f6nigsgambit-Schauspiel.'},
+ {f:'Welche Partie hei\u00dft &bdquo;Immergr\u00fcne Partie&ldquo;?',a:['Anderssen-Dufresne 1852','Morphy-Schulder 1858','Anderssen-Kieseritzky 1851','Steinitz-Bardeleben 1895'],r:0,e:'Anderssen brilliert mit Damenopfer.'},
+ {f:'Wer spielte 1858 die ber\u00fchmte Opernlogen-Partie gegen Herzog von Braunschweig und Graf Isouard?',a:['Anderssen','Steinitz','Morphy','Capablanca'],r:2,e:'Paris-Oper, Paul Morphy.'},
+ {f:'Was ist das Anastasia-Matt?',a:['Springer + Turm Mattbild am Brettrand','Doppell\u00e4ufer-Mate','Damen-Solo','Bauern-Mate'],r:0,e:'Springer & Turm wirken zusammen \u2013 oft auf h-Linie.'},
+ {f:'Was ist das Erstickte Matt?',a:['Springermatt mit K\u00f6nig von eigenen Steinen blockiert','Damenmatt','Doppelturm','L\u00e4ufermatt'],r:0,e:'Klassisch z.B. Sf7+ \u2026 Sg5+ \u2026 Sf7#.'},
+ {f:'Was ist das Boden-Matt?',a:['Doppelspringer','Zwei kreuzende L\u00e4ufer gegen damenfl\u00fcgel-rochierten K\u00f6nig','Damenmatt','Springer-Mate'],r:1,e:'Klassisches Matt nach 0-0-0 mit zwei L\u00e4ufern.'},
+ {f:'Was ist das L\u00e9gal-Matt?',a:['Damenopfer + Springer-L\u00e4ufer-Mattnetz','Springeropfer','K\u00f6nigsfianchetto','Bauernmatt'],r:0,e:'Klassische Falle: Sxe5 + Damenopfer + Lf7#.'},
+ {f:'Was ist das Damiano-Matt?',a:['Damen + Bauern auf h-Linie','Doppel-Springer','L\u00e4ufer-Mate','Dame solo'],r:0,e:'Klassisches H-Linien-Mattmuster mit Bauer.'},
+ {f:'Welcher 13-J\u00e4hrige spielte 1956 &bdquo;The Game of the Century&ldquo;?',a:['Fischer','Spasski','Tal','Petrosjan'],r:0,e:'Bobby Fischer gegen Donald Byrne.'},
+ {f:'Welche Partie ist die &bdquo;Unsterbliche Zugzwang-Partie&ldquo; (1923)?',a:['S\u00e4misch-Nimzowitsch','Lasker-Pillsbury','Tarrasch-Schlechter','Tartakower-Capablanca'],r:0,e:'Friedrich S\u00e4misch in v\u00f6lligem Zugzwang.'},
+ {f:'Wer gewann das Kandidatenturnier Z\u00fcrich 1953?',a:['Smyslow','Bronstein','Reshevsky','Geller'],r:0,e:'Smyslow 18/28 vor Bronstein/Reshevsky/Keres.'},
+ {f:'Was ist Karpows ikonischer Stil?',a:['Wilde Opfer','Positionelles Schraubstock-Schach','Er\u00f6ffnungsexperte','Zeitnot-Liebhaber'],r:1,e:'Geduldiges Akkumulieren kleiner Vorteile.'},
+ {f:'Was ist Tals stilistisches Markenzeichen?',a:['Ruhige Endspiele','Spekulative Opfer und Komplikationen','Er\u00f6ffnungsfallen','Zeitnot'],r:1,e:'Tal liebte chaotische, taktisch dichte Stellungen.'},
+ {f:'Welcher Zug machte Spiel 1 des Fischer-Spasski-Match 1972 ber\u00fchmt?',a:['Lxh2+','Sxe4','f5','exd5'],r:0,e:'Fischer warf einen L\u00e4ufer auf h2 \u2013 strittiger Zug.'},
+ {f:'Was ist das Sch\u00e4fermatt?',a:['1.e4 e5 2.Lc4 Lc5 3.Df3 Sc6?? 4.Dxf7#','1.e4 e5 2.Sf3 Sc6 3.Lb5 a6','Damengambit-Falle','Franz\u00f6sisch'],r:0,e:'Klassischer Anf\u00e4ngerfehler.'},
+ {f:'Was ist das Narrenmatt?',a:['1.f3 e5 2.g4 Dh4#','1.e4 e5 2.f4','1.Sf3 d6','1.d4 d5'],r:0,e:'Schnellstes Matt: 2 Z\u00fcge.'},
+ {f:'Was ist das Arabische Matt?',a:['Turm + Springer am Rand mit eingesperrtem K\u00f6nig','Doppell\u00e4ufer','Damen-Springer','Dame allein'],r:0,e:'Sehr alte Mattfigur aus arabischer Schach-Notation.'},
+ {f:'Welche Partie hei\u00dft &bdquo;Polnische Unsterbliche&ldquo;?',a:['Najdorf-Gl\u00fccksburg, Warschau 1929/30','Tartakower-Geller 1948','Reti-Bogoljubow','Capablanca-Tartakower'],r:0,e:'Najdorf inszenierte mehrere Opfer in einer Partie.'},
+ {f:'Welche WM-Partie 2000 brach Kasparows Vorherrschaft?',a:['Spiel 2 Kramnik-Kasparow (Berliner)','Spiel 6 Kasparow-Anand','Spiel 14 Kasparow-Karpow 1985','Anand-Kramnik 2008'],r:0,e:'Kramnik-Berliner-Verteidigung war WM-pr\u00e4gend.'},
+ {f:'Was ist eine Brillanz-Auszeichnung?',a:['Sch\u00f6nheitspreis in Turnier','Top-Rating','Schnellschach-Sieg','Endspielregel'],r:0,e:'Klassischer Brillantpreis f\u00fcr besonders sch\u00f6ne Partien.'},
+ {f:'In welchem Match besiegte Kasparow Deep Blue 1996 (4-2)?',a:['Philadelphia 1996','New York 1997','Reykjav\u00edk 1995','Z\u00fcrich 1996'],r:0,e:'1996 gewann Kasparow; 1997 (New York) verlor er die Revanche.'},
+ {f:'Was ist die Treppentechnik im Endspiel?',a:['Mit Dame oder zwei T\u00fcrmen den K\u00f6nig schrittweise an den Rand dr\u00e4ngen','Doppelschach','Springermate','Bauernmate'],r:0,e:'Schrittweises Mattfahren mit zwei Schwerfiguren.'},
+ {f:'Was ist die Pearl of Zandvoort?',a:['Euwe-Aljechin 1935 (Spiel 26)','Capablanca-Lasker 1921','Steinitz-Lasker 1894','Botwinnik-Bronstein 1951'],r:0,e:'Max Euwe brilliert in seinem WM-Match.'},
+ {f:'Welche ber\u00fchmte Partie zeigt das Damenopfer Lasker-Bauer Amsterdam 1889?',a:['Doppell\u00e4uferopfer auf h7+g7','Damenopfer auf f7','Springeropfer auf e6','Turm-Opfer auf h1'],r:0,e:'Klassisches Doppell\u00e4uferopfer-Schema gegen den rochierten K\u00f6nig.'},
+ {f:'Welcher Zug ist typisch f\u00fcr ein klassisches Damenopfer auf h7?',a:['Dxh7+','Sxh7','f7-f5','b2-b4'],r:0,e:'Klassisches Greco-/Lasker-Bauer-Schema.'},
+ {f:'Was ist das Greco-Matt-Schema?',a:['Damenangriff auf h7 mit L\u00e4ufer-Unterst\u00fctzung','Springermate','Doppelturm','Dame allein'],r:0,e:'Ber\u00fchmtes Mattmuster aus Grecos Studien (17. Jh.).'},
+ {f:'Welcher Spieler war f\u00fcr extreme Zeitnot ber\u00fchmt?',a:['Carlsen','Reshevsky','Capablanca','Smyslow'],r:1,e:'Sammy Reshevsky war f\u00fcr seine Zeitnot legend\u00e4r.'},
+ {f:'Welche Partie ist Botwinniks Klassiker mit Damenopfer (Botwinnik-Capablanca AVRO 1938)?',a:['AVRO 1938','Z\u00fcrich 1953','Moskau 1925','Hastings 1934'],r:0,e:'Botwinnik\u2013Capablanca, AVRO 1938 \u2013 ber\u00fchmtes Springer-Damenopfer.'},
+ {f:'Welcher WM ist mit dem &bdquo;Tigersprung&ldquo;-Stil verbunden?',a:['Petrosjan','Botwinnik','Tal','Karpow'],r:0,e:'Tigran Petrosjan \u2013 Defensiv-Stratege mit pl\u00f6tzlichen Tigerspr\u00fcngen.'},
+ {f:'Was ist eine &bdquo;Mattschere&ldquo;?',a:['Dame und L\u00e4ufer/T\u00fcrme dr\u00e4ngen K\u00f6nig in eine Ecke','Springermate','Festung','Trianguation'],r:0,e:'Dame & L\u00e4ufer (oder Dame & Turm) bilden ein Schervenmuster.'}
+];
+</script>
+<script>
+/* ===== BRETT-LAYOUT (4x4 = 16 Felder) ===== */
+const COLS=4, ROWS=4, TOTAL=16;
+const SVG_SIZE=500, MARGIN=22;
+const CELL=(SVG_SIZE-2*MARGIN)/COLS;
+const ZIEL=9;
+
+const PLAYERS=[
+  {key:'p1', name:'Schwarz', fill:'#1f1f1f', textOnFill:'#fff'},
+  {key:'p2', name:'Wei\u00df',   fill:'#f8f4e8', textOnFill:'#222'}
+];
+
+function rcOf(idx){return {r:Math.floor(idx/COLS), c:idx%COLS};}
+function posOf(idx){
+  const {r,c}=rcOf(idx);
+  return {x:MARGIN+c*CELL, y:MARGIN+r*CELL};
+}
+
+/* ===== STATE ===== */
+const state={
+  fieldColors:[],            // [16] Kategorie-Index 0..5 (Originalfarbe des Feldes)
+  fieldOwner:new Array(TOTAL).fill(-1),  // -1 = frei, 0 = Schwarz, 1 = Wei\u00df
+  spieler:0,                 // aktiver Spieler 0/1
+  rolls:[0,0], korrekt:[0,0], falsch:[0,0],
+  rolledColor:null,
+  freieAuswahl:false,        // wenn keine Felder mehr in der gew\u00fcrfelten Farbe frei
+  modus:'roll',
+  benutzt:{oeff:new Set(),takt:new Set(),ende:new Set(),gesc:new Set(),regl:new Set(),part:new Set()}
+};
+
+function makeFieldColors(){
+  // Mindestens je 2 Felder pro Kategorie (=12), 4 zus\u00e4tzliche zuf\u00e4llig
+  const pool=[];
+  for(let i=0;i<6;i++){pool.push(i,i);}
+  for(let i=0;i<4;i++){pool.push(Math.floor(Math.random()*6));}
+  // Fisher-Yates Shuffle
+  for(let i=pool.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [pool[i],pool[j]]=[pool[j],pool[i]];
+  }
+  return pool;
+}
+
+function feldAnzahl(spielerIdx){
+  let n=0;
+  for(const o of state.fieldOwner) if(o===spielerIdx) n++;
+  return n;
+}
+function freieFelder(){
+  const r=[];
+  for(let i=0;i<TOTAL;i++) if(state.fieldOwner[i]===-1) r.push(i);
+  return r;
+}
+function freieFelderInFarbe(c){
+  const r=[];
+  for(let i=0;i<TOTAL;i++) if(state.fieldOwner[i]===-1 && state.fieldColors[i]===c) r.push(i);
+  return r;
+}
+
+/* ===== BRETT ZEICHNEN (4x4 Schachbrett) ===== */
+function drawBrett(){
+  const svg=document.getElementById('brett');
+  let h='';
+  // Au\u00dfenrahmen
+  h+=`<rect x="6" y="6" width="${SVG_SIZE-12}" height="${SVG_SIZE-12}" fill="#ede0bf" stroke="#5a3a1c" stroke-width="4" rx="8"/>`;
+  // Felder
+  for(let i=0;i<TOTAL;i++){
+    const p=posOf(i);
+    const owner=state.fieldOwner[i];
+    let fill;
+    if(owner===0) fill=PLAYERS[0].fill;
+    else if(owner===1) fill=PLAYERS[1].fill;
+    else fill=KAT[state.fieldColors[i]].color;
+    const cls='feld'+(owner===0?' eigen-p1':owner===1?' eigen-p2':'');
+    h+=`<rect class="${cls}" data-idx="${i}" x="${p.x}" y="${p.y}" width="${CELL}" height="${CELL}" fill="${fill}" stroke="#3a2210" stroke-width="2"/>`;
+    // Markierung f\u00fcr eroberte Felder
+    if(owner===0 || owner===1){
+      const cx=p.x+CELL/2, cy=p.y+CELL/2;
+      const tCol = owner===0 ? '#fff' : '#222';
+      h+=`<text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="34" font-weight="bold" fill="${tCol}" pointer-events="none">\u2605</text>`;
+    }
+  }
+  svg.innerHTML=h;
+  svg.querySelectorAll('.feld').forEach(el=>el.addEventListener('click',()=>onFeldClick(parseInt(el.dataset.idx))));
+}
+
+/* ===== SPIELERANZEIGE ===== */
+function drawSpielerZone(){
+  const z=document.getElementById('spielerZone');
+  z.innerHTML=PLAYERS.map((p,i)=>{
+    const aktiv=(state.spieler===i && (state.modus==='roll'||state.modus==='auswahl'||state.modus==='frage'));
+    const punkte=feldAnzahl(i);
+    const stat = state.modus==='roll' && state.spieler===i ? 'am Zug' :
+                 state.modus==='auswahl' && state.spieler===i ? 'w\u00e4hlt Feld' :
+                 state.modus==='frage' && state.spieler===i ? 'beantwortet' : '\u00a0';
+    return `<div class="spieler-card${aktiv?' aktiv':''}">
+      <div class="name"><span class="stein" style="background:${p.fill};${i===1?'border-color:#888;':''}"></span>${p.name}</div>
+      <div class="punkte">${punkte}<small>/${ZIEL}</small></div>
+      <div class="zugstatus">${stat}</div>
+    </div>`;
+  }).join('');
+}
+function drawLegende(){
+  document.getElementById('legende').innerHTML=KAT.map((k)=>
+    `<div><span class="dot" style="background:${k.color}"></span>${k.name}</div>`
+  ).join('');
+}
+
+/* ===== RENDER ===== */
+function render(){
+  drawBrett(); drawSpielerZone(); drawLegende();
+  const totRolls=state.rolls[0]+state.rolls[1];
+  const totK=state.korrekt[0]+state.korrekt[1];
+  const totF=state.falsch[0]+state.falsch[1];
+  const frei=freieFelder().length;
+  document.getElementById('sRolls').textContent=totRolls;
+  document.getElementById('sKorrekt').textContent=totK;
+  document.getElementById('sFalsch').textContent=totF;
+  document.getElementById('sFrei').textContent=frei;
+  document.getElementById('bestText').textContent=`Ziel: ${ZIEL} eroberte Felder \u2013 Schwarz: ${feldAnzahl(0)} \u00b7 Wei\u00df: ${feldAnzahl(1)}`;
+
+  // Highlights f\u00fcr Auswahl
+  document.querySelectorAll('.feld').forEach(el=>{
+    el.classList.remove('aktiv','hl');
+    const idx=parseInt(el.dataset.idx);
+    if(state.modus==='auswahl' && state.fieldOwner[idx]===-1){
+      let zulaessig;
+      if(state.freieAuswahl) zulaessig=true;
+      else zulaessig=(state.fieldColors[idx]===state.rolledColor);
+      if(zulaessig) el.classList.add('aktiv','hl');
+    }
+  });
+
+  document.getElementById('btnRoll').disabled=(state.modus!=='roll');
+  document.getElementById('btnRoll').textContent=`Farbw\u00fcrfel rollen \u2013 ${PLAYERS[state.spieler].name}`;
+  const cube=document.getElementById('cube'), lab=document.getElementById('cubeLabel');
+  if(state.rolledColor!=null){
+    cube.style.background=KAT[state.rolledColor].color;
+    lab.textContent=KAT[state.rolledColor].name;
+  } else {
+    cube.style.background='#ddd';
+    lab.textContent='?';
+  }
+  const wt=document.getElementById('wText');
+  if(state.modus==='roll'){
+    wt.innerHTML=`<b>${PLAYERS[state.spieler].name}</b> ist am Zug. Klicke &raquo;Farbw\u00fcrfel rollen&laquo;.`;
+  } else if(state.modus==='auswahl'){
+    if(state.freieAuswahl)
+      wt.innerHTML=`<b>${PLAYERS[state.spieler].name}</b>: Keine Felder in Farbe <i>${KAT[state.rolledColor].name}</i> mehr frei \u2013 w\u00e4hle ein beliebiges freies Feld.`;
+    else
+      wt.innerHTML=`<b>${PLAYERS[state.spieler].name}</b>: Farbe <i>${KAT[state.rolledColor].name}</i> \u2013 w\u00e4hle ein gold-markiertes Feld.`;
+  } else if(state.modus==='frage'){
+    wt.innerHTML=`<b>${PLAYERS[state.spieler].name}</b> beantwortet die Frage.`;
+  }
+}
+
+/* ===== ROLL ===== */
+function roll(){
+  if(state.modus!=='roll') return;
+  state.rolls[state.spieler]++;
+  const cube=document.getElementById('cube');
+  cube.classList.remove('rollin'); void cube.offsetWidth; cube.classList.add('rollin');
+  const cycler=setInterval(()=>{
+    cube.style.background=KAT[Math.floor(Math.random()*6)].color;
+    document.getElementById('cubeLabel').textContent='\u2026';
+  },90);
+  setTimeout(()=>{
+    clearInterval(cycler);
+    const c=Math.floor(Math.random()*6);
+    state.rolledColor=c;
+    state.modus='auswahl';
+    // Pr\u00fcfen ob es Felder dieser Farbe noch frei gibt
+    const opt=freieFelderInFarbe(c);
+    state.freieAuswahl=(opt.length===0);
+    cube.classList.remove('rollin');
+    cube.style.background=KAT[c].color;
+    document.getElementById('cubeLabel').textContent=KAT[c].name;
+    render();
+  },820);
+}
+
+function onFeldClick(idx){
+  if(state.modus!=='auswahl') return;
+  if(state.fieldOwner[idx]!==-1) return;
+  if(!state.freieAuswahl && state.fieldColors[idx]!==state.rolledColor) return;
+  state.modus='frage';
+  // Frage-Kategorie: gew\u00fcrfelte Farbe (auch bei freier Auswahl)
+  const kat = state.rolledColor;
+  render();
+  showFrage(kat, idx);
+}
+
+/* ===== FRAGE ===== */
+function showFrage(catIdx, feldIdx){
+  const kat=KAT[catIdx], pool=FRAGEN[kat.key];
+  let avail=pool.map((_,i)=>i).filter(i=>!state.benutzt[kat.key].has(i));
+  if(avail.length===0){ state.benutzt[kat.key].clear(); avail=pool.map((_,i)=>i); }
+  const fIdx=avail[Math.floor(Math.random()*avail.length)];
+  state.benutzt[kat.key].add(fIdx);
+  const frage=pool[fIdx];
+  document.getElementById('dlgKat').innerHTML=`${PLAYERS[state.spieler].name} \u00b7 ${kat.name}`;
+  document.getElementById('dlgKat').style.background=kat.color;
+  document.getElementById('dlgFrageText').innerHTML=frage.f;
+  const aBox=document.getElementById('dlgAntw');
+  aBox.innerHTML='';
+  const order=[0,1,2,3].sort(()=>Math.random()-0.5);
+  order.forEach(orig=>{
+    const btn=document.createElement('button');
+    btn.className='antw'; btn.textContent=frage.a[orig];
+    btn.addEventListener('click',()=>onAntwort(orig,frage,kat,feldIdx,aBox,btn));
+    aBox.appendChild(btn);
+  });
+  document.getElementById('dlgFb').classList.remove('on');
+  document.getElementById('dlgWeiter').classList.remove('on');
+  document.getElementById('dlgFrage').classList.add('active');
+}
+
+function onAntwort(idx,frage,kat,feldIdx,listEl,clickedBtn){
+  const buttons=listEl.querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+  const richtig=(idx===frage.r);
+  const sp=state.spieler;
+  if(richtig){
+    clickedBtn.classList.add('korrekt');
+    state.korrekt[sp]++;
+    state.fieldOwner[feldIdx]=sp;
+  } else {
+    clickedBtn.classList.add('falsch');
+    buttons.forEach(b=>{ if(b.textContent===frage.a[frage.r]) b.classList.add('korrekt'); });
+    state.falsch[sp]++;
+    // Feld bleibt frei und beh\u00e4lt seine Originalfarbe
+  }
+  const fb=document.getElementById('dlgFb');
+  fb.classList.add('on');
+  if(richtig){
+    fb.className='fb on gut';
+    fb.innerHTML=`<b>Richtig!</b> ${frage.e||''}<br><br>\u2B50 <b>${PLAYERS[sp].name}</b> erobert das Feld.`;
+  } else {
+    fb.className='fb on schlecht';
+    fb.innerHTML=`<b>Leider falsch.</b> Richtig w\u00e4re: <i>${frage.a[frage.r]}</i>. ${frage.e||''}<br><br>Das Feld beh\u00e4lt seine Originalfarbe.`;
+  }
+  document.getElementById('dlgWeiter').classList.add('on');
+  document.getElementById('dlgWeiter').onclick=()=>{
+    document.getElementById('dlgFrage').classList.remove('active');
+    // Sieg pr\u00fcfen
+    if(feldAnzahl(sp)>=ZIEL){ sieg(sp); return; }
+    // Spielerwechsel \u2013 immer abwechselnd w\u00fcrfeln
+    state.spieler = 1-state.spieler;
+    state.rolledColor=null;
+    state.freieAuswahl=false;
+    state.modus='roll';
+    // R\u00fccksetzen des W\u00fcrfels
+    document.getElementById('cube').style.background='#ddd';
+    document.getElementById('cubeLabel').textContent='?';
+    render();
+  };
+}
+
+function sieg(sp){
+  state.modus='sieg';
+  const totRolls=state.rolls[0]+state.rolls[1];
+  const totK=state.korrekt[0]+state.korrekt[1];
+  const totF=state.falsch[0]+state.falsch[1];
+  const quote=(totK+totF)>0?Math.round(100*totK/(totK+totF)):0;
+  document.getElementById('siegTitel').innerHTML=`\u{1F3C6} Sieg: ${PLAYERS[sp].name}!`;
+  document.getElementById('siegText').textContent=`${PLAYERS[sp].name} hat ${ZIEL} Felder erobert.`;
+  document.getElementById('siegStats').innerHTML=`
+    <div><span>Schwarz \u2013 Felder:</span><span>${feldAnzahl(0)}</span></div>
+    <div><span>Wei\u00df \u2013 Felder:</span><span>${feldAnzahl(1)}</span></div>
+    <div><span>W\u00fcrfe Schwarz / Wei\u00df:</span><span>${state.rolls[0]} / ${state.rolls[1]}</span></div>
+    <div><span>Richtig Schwarz / Wei\u00df:</span><span>${state.korrekt[0]} / ${state.korrekt[1]}</span></div>
+    <div><span>Falsch Schwarz / Wei\u00df:</span><span>${state.falsch[0]} / ${state.falsch[1]}</span></div>
+    <div><span>Quote insgesamt:</span><span>${quote} %</span></div>
+  `;
+  document.getElementById('dlgSieg').classList.add('active');
+}
+
+function neueRunde(){
+  state.fieldColors=makeFieldColors();
+  state.fieldOwner=new Array(TOTAL).fill(-1);
+  state.spieler=0;
+  state.rolls=[0,0]; state.korrekt=[0,0]; state.falsch=[0,0];
+  state.rolledColor=null; state.freieAuswahl=false; state.modus='roll';
+  state.benutzt={oeff:new Set(),takt:new Set(),ende:new Set(),gesc:new Set(),regl:new Set(),part:new Set()};
+  document.getElementById('dlgFrage').classList.remove('active');
+  document.getElementById('dlgSieg').classList.remove('active');
+  document.getElementById('cube').style.background='#ddd';
+  document.getElementById('cubeLabel').textContent='?';
+  render();
+}
+document.getElementById('btnRoll').addEventListener('click',roll);
+document.getElementById('btnNeu').addEventListener('click',()=>{ if(confirm('Neue Partie starten?')) neueRunde(); });
+document.getElementById('btnSiegNeu').addEventListener('click',neueRunde);
+document.getElementById('btnHelp').addEventListener('click',()=>document.getElementById('dlgHelp').classList.add('active'));
+document.getElementById('btnHelpClose').addEventListener('click',()=>document.getElementById('dlgHelp').classList.remove('active'));
+
+/* ===== INIT ===== */
+neueRunde();
+</script>
+</body>
+</html>
